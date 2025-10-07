@@ -1,0 +1,436 @@
+---
+import { useState } from 'react';
+
+interface Props {
+  onSuccess?: () => void;
+  userId: string;
+}
+
+const { onSuccess, userId } = Astro.props;
+
+// Componente React para el formulario de árbol
+const TreeFormComponent = ({ onSuccess, userId }: Props) => {
+  const [formData, setFormData] = useState({
+    species: '',
+    commonName: '',
+    height: '',
+    diameter: '',
+    healthStatus: 'good',
+    notes: '',
+    latitude: 0,
+    longitude: 0,
+    userId: userId,
+    communityId: ''
+  });
+  
+  const [map, setMap] = useState(null);
+  const [marker, setMarker] = useState(null);
+  const [isLoading, setIsLoading] = useState(false);
+  const [error, setError] = useState('');
+
+  // Inicializar el mapa
+  const initMap = () => {
+    if (typeof window === 'undefined') return;
+    
+    const mapInstance = L.map('map').setView([4.7109, -74.0721], 13); // Bogotá por defecto
+    
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      attribution: '© OpenStreetMap contributors'
+    }).addTo(mapInstance);
+    
+    // Agregar marcador al hacer clic
+    mapInstance.on('click', (e) => {
+      const { lat, lng } = e.latlng;
+      
+      // Actualizar coordenadas en el estado
+      setFormData(prev => ({
+        ...prev,
+        latitude: lat,
+        longitude: lng
+      }));
+      
+      // Actualizar o crear marcador
+      if (marker) {
+        marker.setLatLng([lat, lng]);
+      } else {
+        const newMarker = L.marker([lat, lng], {
+          draggable: true
+        }).addTo(mapInstance);
+        
+        newMarker.on('dragend', (e) => {
+          const pos = newMarker.getLatLng();
+          setFormData(prev => ({
+            ...prev,
+            latitude: pos.lat,
+            longitude: pos.lng
+          }));
+        });
+        
+        setMarker(newMarker);
+      }
+    });
+    
+    setMap(mapInstance);
+    
+    // Obtener ubicación actual
+    if (navigator.geolocation) {
+      navigator.geolocation.getCurrentPosition(
+        (position) => {
+          const { latitude, longitude } = position.coords;
+          mapInstance.setView([latitude, longitude], 15);
+          
+          // Actualizar estado con la ubicación actual
+          setFormData(prev => ({
+            ...prev,
+            latitude,
+            longitude
+          }));
+          
+          // Agregar marcador en la ubicación actual
+          const newMarker = L.marker([latitude, longitude], {
+            draggable: true
+          }).addTo(mapInstance);
+          
+          newMarker.on('dragend', (e) => {
+            const pos = newMarker.getLatLng();
+            setFormData(prev => ({
+              ...prev,
+              latitude: pos.lat,
+              longitude: pos.lng
+            }));
+          });
+          
+          setMarker(newMarker);
+        },
+        (err) => {
+          console.error('Error al obtener la ubicación:', err);
+        }
+      );
+    }
+  };
+
+  useEffect(() => {
+    // Cargar Leaflet dinámicamente
+    const loadLeaflet = async () => {
+      if (typeof window !== 'undefined') {
+        // @ts-ignore
+        await import('leaflet/dist/leaflet.css');
+        const L = (await import('leaflet')).default;
+        
+        // Corregir iconos de marcador
+        delete (L.Icon.Default.prototype as any)._getIconUrl;
+        L.Icon.Default.mergeOptions({
+          iconRetinaUrl: 'https://unpkg.com/leaflet@1.7.1/dist/images/marker-icon-2x.png',
+          iconUrl: 'https://unpkg.com/leaflet@1.7.1/dist/images/marker-icon.png',
+          shadowUrl: 'https://unpkg.com/leaflet@1.7.1/dist/images/marker-shadow.png',
+        });
+        
+        initMap();
+      }
+    };
+    
+    loadLeaflet();
+    
+    return () => {
+      if (map) {
+        map.remove();
+      }
+    };
+  }, []);
+
+  const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) => {
+    const { name, value } = e.target;
+    setFormData(prev => ({
+      ...prev,
+      [name]: value
+    }));
+  };
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    
+    if (!formData.latitude || !formData.longitude) {
+      setError('Por favor, selecciona una ubicación en el mapa');
+      return;
+    }
+    
+    setIsLoading(true);
+    setError('');
+    
+    try {
+      const response = await fetch('/api/tree/register', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify(formData)
+      });
+      
+      if (!response.ok) {
+        throw new Error('Error al registrar el árbol');
+      }
+      
+      // Limpiar formulario
+      setFormData({
+        species: '',
+        commonName: '',
+        height: '',
+        diameter: '',
+        healthStatus: 'good',
+        notes: '',
+        latitude: 0,
+        longitude: 0,
+        userId: userId,
+        communityId: ''
+      });
+      
+      // Eliminar marcador
+      if (marker) {
+        map.removeLayer(marker);
+        setMarker(null);
+      }
+      
+      // Mostrar mensaje de éxito
+      alert('¡Árbol registrado exitosamente!');
+      
+      // Llamar a la función de éxito si existe
+      if (onSuccess) {
+        onSuccess();
+      }
+    } catch (err) {
+      console.error('Error:', err);
+      setError('Error al registrar el árbol. Por favor, inténtalo de nuevo.');
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  return (
+    <div className="tree-form-container">
+      <h2 className="form-title">Registrar Nuevo Árbol</h2>
+      
+      {error && <div className="error-message">{error}</div>}
+      
+      <form onSubmit={handleSubmit} className="tree-form">
+        <div className="form-group">
+          <label htmlFor="species">Especie *</label>
+          <input
+            type="text"
+            id="species"
+            name="species"
+            value={formData.species}
+            onChange={handleChange}
+            required
+            placeholder="Ej: Quercus robur"
+          />
+        </div>
+        
+        <div className="form-group">
+          <label htmlFor="commonName">Nombre común</label>
+          <input
+            type="text"
+            id="commonName"
+            name="commonName"
+            value={formData.commonName}
+            onChange={handleChange}
+            placeholder="Ej: Roble común"
+          />
+        </div>
+        
+        <div className="form-row">
+          <div className="form-group">
+            <label htmlFor="height">Altura (metros)</label>
+            <input
+              type="number"
+              id="height"
+              name="height"
+              value={formData.height}
+              onChange={handleChange}
+              min="0"
+              step="0.1"
+            />
+          </div>
+          
+          <div className="form-group">
+            <label htmlFor="diameter">Diámetro (cm)</label>
+            <input
+              type="number"
+              id="diameter"
+              name="diameter"
+              value={formData.diameter}
+              onChange={handleChange}
+              min="0"
+              step="0.1"
+            />
+          </div>
+        </div>
+        
+        <div className="form-group">
+          <label htmlFor="healthStatus">Estado de salud</label>
+          <select
+            id="healthStatus"
+            name="healthStatus"
+            value={formData.healthStatus}
+            onChange={handleChange}
+          >
+            <option value="excellent">Excelente</option>
+            <option value="good">Bueno</option>
+            <option value="regular">Regular</option>
+            <option value="poor">Malo</option>
+            <option value="dead">Muerto</option>
+          </select>
+        </div>
+        
+        <div className="form-group">
+          <label htmlFor="notes">Notas adicionales</label>
+          <textarea
+            id="notes"
+            name="notes"
+            value={formData.notes}
+            onChange={handleChange}
+            rows={3}
+            placeholder="Observaciones sobre el árbol..."
+          />
+        </div>
+        
+        <div className="form-group">
+          <label>Ubicación *</label>
+          <div id="map" className="map-container"></div>
+          <p className="map-instructions">Haz clic en el mapa para seleccionar la ubicación del árbol</p>
+          <div className="coordinates">
+            <span>Latitud: {formData.latitude.toFixed(6)}</span>
+            <span>Longitud: {formData.longitude.toFixed(6)}</span>
+          </div>
+        </div>
+        
+        <button type="submit" className="submit-button" disabled={isLoading}>
+          {isLoading ? 'Registrando...' : 'Registrar Árbol'}
+        </button>
+      </form>
+      
+      <style jsx>{`
+        .tree-form-container {
+          max-width: 800px;
+          margin: 0 auto;
+          padding: 2rem;
+          background: white;
+          border-radius: 8px;
+          box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+        }
+        
+        .form-title {
+          color: #2e7d32;
+          margin-bottom: 1.5rem;
+          text-align: center;
+        }
+        
+        .tree-form {
+          display: flex;
+          flex-direction: column;
+          gap: 1.25rem;
+        }
+        
+        .form-group {
+          display: flex;
+          flex-direction: column;
+          gap: 0.5rem;
+        }
+        
+        .form-row {
+          display: grid;
+          grid-template-columns: 1fr 1fr;
+          gap: 1rem;
+        }
+        
+        label {
+          font-weight: 500;
+          color: #374151;
+        }
+        
+        input,
+        select,
+        textarea {
+          padding: 0.75rem;
+          border: 1px solid #d1d5db;
+          border-radius: 0.375rem;
+          font-size: 1rem;
+        }
+        
+        input:focus,
+        select:focus,
+        textarea:focus {
+          outline: none;
+          border-color: #2e7d32;
+          box-shadow: 0 0 0 3px rgba(46, 125, 50, 0.2);
+        }
+        
+        .map-container {
+          height: 300px;
+          width: 100%;
+          border-radius: 0.375rem;
+          border: 1px solid #d1d5db;
+          margin-bottom: 0.5rem;
+        }
+        
+        .map-instructions {
+          font-size: 0.875rem;
+          color: #6b7280;
+          margin: 0.25rem 0;
+        }
+        
+        .coordinates {
+          display: flex;
+          gap: 1rem;
+          font-size: 0.875rem;
+          color: #4b5563;
+        }
+        
+        .submit-button {
+          background-color: #2e7d32;
+          color: white;
+          padding: 0.75rem 1.5rem;
+          border: none;
+          border-radius: 0.375rem;
+          font-size: 1rem;
+          font-weight: 500;
+          cursor: pointer;
+          transition: background-color 0.2s;
+          margin-top: 1rem;
+        }
+        
+        .submit-button:hover {
+          background-color: #1b5e20;
+        }
+        
+        .submit-button:disabled {
+          background-color: #9e9e9e;
+          cursor: not-allowed;
+        }
+        
+        .error-message {
+          background-color: #fee2e2;
+          color: #b91c1c;
+          padding: 0.75rem 1rem;
+          border-radius: 0.375rem;
+          margin-bottom: 1.5rem;
+          font-size: 0.875rem;
+        }
+        
+        @media (max-width: 640px) {
+          .form-row {
+            grid-template-columns: 1fr;
+          }
+          
+          .coordinates {
+            flex-direction: column;
+            gap: 0.25rem;
+          }
+        }
+      `}</style>
+    </div>
+  );
+};
+---
+
+<!-- Renderizar el componente React -->
+<TreeFormComponent client:load userId={userId} />

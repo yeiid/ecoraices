@@ -1,0 +1,548 @@
+---
+import Layout from "../../layouts/Layout.astro"; // Correcto: 2 niveles hacia arriba
+import { PrismaClient } from "@prisma/client";
+
+// Obtener el ID de la planta desde los parámetros de la URL
+const { id } = Astro.params;
+
+// Inicializar Prisma Client
+const prisma = new PrismaClient();
+
+// Obtener datos de la planta específica
+const planta = await prisma.plant.findUnique({
+  where: {
+    id: id,
+  },
+  include: {
+    category: true,
+    reviews: {
+      include: {
+        user: true,
+      },
+      orderBy: {
+        createdAt: "desc",
+      },
+    },
+  },
+});
+
+// Obtener plantas relacionadas (de la misma categoría)
+const plantasRelacionadas = planta
+  ? await prisma.plant.findMany({
+      where: {
+        categoryId: planta.categoryId,
+        id: {
+          not: id,
+        },
+      },
+      take: 4,
+    })
+  : [];
+
+// Si la planta no existe, redirigir a la página de plantas
+if (!planta) {
+  return Astro.redirect("/plantas");
+}
+
+// Calcular promedio de valoraciones
+const promedioValoraciones =
+  planta.reviews.length > 0
+    ? planta.reviews.reduce((acc, review) => acc + review.rating, 0) /
+      planta.reviews.length
+    : 0;
+
+// Liberar recursos de Prisma
+await prisma.$disconnect();
+---
+
+<Layout title={`${planta.name} - EcoRaices`}>
+  <div class="breadcrumbs">
+    <a href="/">Inicio</a> &gt;
+    <a href="/plantas">Plantas</a> &gt;
+    <a href={`/categorias/${planta.categoryId}`}>{planta.category.name}</a> &gt;
+    <span>{planta.name}</span>
+  </div>
+
+  <div class="plant-detail">
+    <div class="plant-gallery">
+      <div class="main-image">
+        <img src={planta.imageUrl} alt={planta.name} />
+      </div>
+    </div>
+
+    <div class="plant-info">
+      <span class="plant-category">{planta.category.name}</span>
+      <h1>{planta.name}</h1>
+
+      <div class="plant-rating">
+        <div class="stars">
+          {
+            Array.from({ length: 5 }).map((_, i) => (
+              <span
+                class={`star ${i < Math.round(promedioValoraciones) ? "filled" : ""}`}
+              >
+                ★
+              </span>
+            ))
+          }
+        </div>
+        <span class="reviews-count">({planta.reviews.length} reseñas)</span>
+      </div>
+
+      <div class="plant-price">${planta.price.toFixed(2)}</div>
+
+      <div class="plant-stock">
+        {
+          planta.stock > 0 ? (
+            <span class="in-stock">En stock ({planta.stock} disponibles)</span>
+          ) : (
+            <span class="out-of-stock">Agotado</span>
+          )
+        }
+      </div>
+
+      <div class="plant-description">
+        <h2>Descripción</h2>
+        <p>{planta.description}</p>
+      </div>
+
+      <div class="add-to-cart-section">
+        <div class="quantity-selector">
+          <button class="quantity-btn decrease" aria-label="Disminuir cantidad"
+            >-</button
+          >
+          <input
+            type="number"
+            id="quantity"
+            value="1"
+            min="1"
+            max={planta.stock}
+          />
+          <button class="quantity-btn increase" aria-label="Aumentar cantidad"
+            >+</button
+          >
+        </div>
+
+        <button
+          class="btn btn-primary add-to-cart"
+          data-id={planta.id}
+          disabled={planta.stock === 0}
+        >
+          {planta.stock > 0 ? "Añadir al carrito" : "Agotado"}
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Reseñas -->
+  <section class="reviews-section">
+    <h2>Reseñas de clientes</h2>
+
+    {
+      planta.reviews.length > 0 ? (
+        <div class="reviews-list">
+          {planta.reviews.map((review) => (
+            <div class="review-card">
+              <div class="review-header">
+                <div class="review-user">{review.user.name || "Usuario"}</div>
+                <div class="review-date">
+                  {new Date(review.createdAt).toLocaleDateString()}
+                </div>
+              </div>
+
+              <div class="review-rating">
+                {Array.from({ length: 5 }).map((_, i) => (
+                  <span class={`star ${i < review.rating ? "filled" : ""}`}>
+                    ★
+                  </span>
+                ))}
+              </div>
+
+              <div class="review-content">
+                <p>{review.comment}</p>
+              </div>
+            </div>
+          ))}
+        </div>
+      ) : (
+        <div class="no-reviews">
+          <p>Aún no hay reseñas para esta planta. ¡Sé el primero en opinar!</p>
+        </div>
+      )
+    }
+
+    <div class="add-review">
+      <h3>Deja tu opinión</h3>
+      <p>
+        Debes <a href="/cuenta/login">iniciar sesión</a> para dejar una reseña.
+      </p>
+    </div>
+  </section>
+
+  <!-- Plantas relacionadas -->
+  {
+    plantasRelacionadas.length > 0 && (
+      <section class="related-plants">
+        <h2>También te puede interesar</h2>
+
+        <div class="related-plants-grid">
+          {plantasRelacionadas.map((planta) => (
+            <a href={`/plantas/${planta.id}`} class="related-plant-card">
+              <div class="related-plant-image">
+                <img src={planta.imageUrl} alt={planta.name} />
+              </div>
+              <div class="related-plant-info">
+                <h3>{planta.name}</h3>
+                <p class="related-plant-price">${planta.price.toFixed(2)}</p>
+              </div>
+            </a>
+          ))}
+        </div>
+      </section>
+    )
+  }
+</Layout>
+
+<script>
+  // Manejo de cantidad
+  const quantityInput = document.getElementById("quantity") as HTMLInputElement;
+  const decreaseBtn = document.querySelector(".decrease");
+  const increaseBtn = document.querySelector(".increase");
+
+  decreaseBtn?.addEventListener("click", () => {
+    const currentValue = parseInt(quantityInput.value);
+    if (currentValue > 1) {
+      quantityInput.value = (currentValue - 1).toString();
+    }
+  });
+
+  increaseBtn?.addEventListener("click", () => {
+    const currentValue = parseInt(quantityInput.value);
+    const maxValue = parseInt(quantityInput.getAttribute("max") || "999");
+    if (currentValue < maxValue) {
+      quantityInput.value = (currentValue + 1).toString();
+    }
+  });
+
+  // Añadir al carrito
+  const addToCartBtn = document.querySelector(".add-to-cart");
+  addToCartBtn?.addEventListener("click", () => {
+    const plantaId = addToCartBtn.getAttribute("data-id");
+    const cantidad = parseInt(quantityInput.value);
+
+    if (plantaId && cantidad > 0) {
+      // Aquí iría la lógica para añadir al carrito
+      console.log(
+        `Añadir ${cantidad} unidades de la planta ${plantaId} al carrito`
+      );
+
+      // Mostrar mensaje de éxito
+      alert(`¡${cantidad} unidades añadidas al carrito!`);
+    }
+  });
+</script>
+
+<style>
+  /* Migas de pan */
+  .breadcrumbs {
+    margin-bottom: 2rem;
+    font-size: 0.9rem;
+    color: #666;
+  }
+
+  .breadcrumbs a {
+    color: #666;
+    text-decoration: none;
+  }
+
+  .breadcrumbs a:hover {
+    color: var(--color-primary);
+  }
+
+  /* Detalle de planta */
+  .plant-detail {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 3rem;
+    margin-bottom: 3rem;
+  }
+
+  /* Galería */
+  .plant-gallery {
+    position: sticky;
+    top: 2rem;
+  }
+
+  .main-image {
+    border-radius: 8px;
+    overflow: hidden;
+    box-shadow: 0 4px 20px rgba(0, 0, 0, 0.1);
+  }
+
+  .main-image img {
+    width: 100%;
+    height: auto;
+    display: block;
+    object-fit: cover;
+  }
+
+  /* Información de la planta */
+  .plant-info {
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+  }
+
+  .plant-category {
+    display: inline-block;
+    background-color: var(--color-accent);
+    color: var(--color-primary);
+    font-size: 0.9rem;
+    padding: 0.4rem 0.8rem;
+    border-radius: 4px;
+    margin-bottom: 0.5rem;
+  }
+
+  .plant-info h1 {
+    font-size: 2rem;
+    margin: 0 0 0.5rem;
+    color: var(--color-text);
+  }
+
+  .plant-rating {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    margin-bottom: 0.5rem;
+  }
+
+  .stars {
+    display: flex;
+  }
+
+  .star {
+    color: #d4d4d4;
+    font-size: 1.2rem;
+  }
+
+  .star.filled {
+    color: #ffc107;
+  }
+
+  .reviews-count {
+    color: #666;
+    font-size: 0.9rem;
+  }
+
+  .plant-price {
+    font-size: 1.8rem;
+    font-weight: bold;
+    color: var(--color-primary);
+    margin: 0.5rem 0;
+  }
+
+  .plant-stock {
+    margin-bottom: 1rem;
+  }
+
+  .in-stock {
+    color: var(--color-primary);
+    font-weight: 500;
+  }
+
+  .out-of-stock {
+    color: #e53935;
+    font-weight: 500;
+  }
+
+  .plant-description {
+    margin: 1.5rem 0;
+  }
+
+  .plant-description h2 {
+    font-size: 1.3rem;
+    margin-bottom: 1rem;
+    color: var(--color-text);
+  }
+
+  .plant-description p {
+    line-height: 1.7;
+    color: #444;
+  }
+
+  /* Añadir al carrito */
+  .add-to-cart-section {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    margin-top: 1rem;
+  }
+
+  .quantity-selector {
+    display: flex;
+    align-items: center;
+    border: 1px solid #ddd;
+    border-radius: 4px;
+    overflow: hidden;
+  }
+
+  .quantity-btn {
+    background: #f5f5f5;
+    border: none;
+    color: #333;
+    font-size: 1.2rem;
+    width: 40px;
+    height: 40px;
+    cursor: pointer;
+    transition: background-color 0.2s;
+  }
+
+  .quantity-btn:hover {
+    background: #e0e0e0;
+  }
+
+  #quantity {
+    width: 50px;
+    height: 40px;
+    border: none;
+    text-align: center;
+    font-size: 1rem;
+  }
+
+  .add-to-cart {
+    flex: 1;
+    padding: 0.8rem 1.5rem;
+    font-size: 1rem;
+  }
+
+  /* Reseñas */
+  .reviews-section {
+    margin: 3rem 0;
+    padding-top: 2rem;
+    border-top: 1px solid #eee;
+  }
+
+  .reviews-section h2 {
+    font-size: 1.5rem;
+    margin-bottom: 1.5rem;
+    color: var(--color-primary);
+  }
+
+  .reviews-list {
+    display: grid;
+    gap: 1.5rem;
+  }
+
+  .review-card {
+    background-color: var(--color-card);
+    border-radius: 8px;
+    padding: 1.5rem;
+    box-shadow: 0 2px 10px rgba(0, 0, 0, 0.05);
+  }
+
+  .review-header {
+    display: flex;
+    justify-content: space-between;
+    margin-bottom: 0.5rem;
+  }
+
+  .review-user {
+    font-weight: 500;
+  }
+
+  .review-date {
+    color: #777;
+    font-size: 0.9rem;
+  }
+
+  .review-rating {
+    margin-bottom: 0.8rem;
+  }
+
+  .no-reviews,
+  .add-review {
+    background-color: var(--color-card);
+    border-radius: 8px;
+    padding: 1.5rem;
+    margin: 1.5rem 0;
+    box-shadow: 0 2px 10px rgba(0, 0, 0, 0.05);
+  }
+
+  .add-review h3 {
+    margin-bottom: 1rem;
+    font-size: 1.2rem;
+  }
+
+  /* Plantas relacionadas */
+  .related-plants {
+    margin: 3rem 0;
+  }
+
+  .related-plants h2 {
+    font-size: 1.5rem;
+    margin-bottom: 1.5rem;
+    color: var(--color-primary);
+  }
+
+  .related-plants-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+    gap: 1.5rem;
+  }
+
+  .related-plant-card {
+    background-color: var(--color-card);
+    border-radius: 8px;
+    overflow: hidden;
+    text-decoration: none;
+    color: var(--color-text);
+    transition:
+      transform 0.3s ease,
+      box-shadow 0.3s ease;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.05);
+  }
+
+  .related-plant-card:hover {
+    transform: translateY(-5px);
+    box-shadow: 0 8px 15px rgba(0, 0, 0, 0.1);
+  }
+
+  .related-plant-image {
+    height: 180px;
+    overflow: hidden;
+  }
+
+  .related-plant-image img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+
+  .related-plant-info {
+    padding: 1rem;
+  }
+
+  .related-plant-info h3 {
+    font-size: 1rem;
+    margin-bottom: 0.5rem;
+  }
+
+  .related-plant-price {
+    font-weight: bold;
+    color: var(--color-primary);
+  }
+
+  /* Responsive */
+  @media (max-width: 900px) {
+    .plant-detail {
+      grid-template-columns: 1fr;
+      gap: 2rem;
+    }
+
+    .plant-gallery {
+      position: relative;
+      top: 0;
+    }
+  }
+</style>
+

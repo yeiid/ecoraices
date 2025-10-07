@@ -1,0 +1,77 @@
+---
+import Layout from '../../layouts/Layout.astro';
+import TreeForm from '../../components/tree/TreeForm.astro';
+
+// Verificar autenticación (esto debería venir de tu sistema de autenticación)
+const isAuthenticated = true; // Reemplazar con lógica real de autenticación
+const userId = 'user123'; // Reemplazar con el ID del usuario autenticado
+
+// Si el usuario no está autenticado, redirigir al login
+if (typeof window !== 'undefined' && !isAuthenticated) {
+  window.location.href = '/auth/login';
+}
+
+// Título de la página
+const pageTitle = 'Registrar Árbol - EcoRaices';
+---
+
+<Layout title={pageTitle}>
+  <div class="page-container">
+    <div class="page-header">
+      <h1>Registrar Nuevo Árbol</h1>
+      <p>Completa el formulario para registrar un nuevo árbol en el sistema.</p>
+    </div>
+    
+    <div class="content-container">
+      <TreeForm userId={userId} />
+    </div>
+  </div>
+
+  <style>
+    .page-container {
+      max-width: 1200px;
+      margin: 0 auto;
+      padding: 2rem 1rem;
+    }
+    
+    .page-header {
+      text-align: center;
+      margin-bottom: 2.5rem;
+    }
+    
+    .page-header h1 {
+      color: var(--color-primary);
+      font-size: 2.25rem;
+      margin-bottom: 0.5rem;
+    }
+    
+    .page-header p {
+      color: var(--color-text-light);
+      font-size: 1.125rem;
+      max-width: 600px;
+      margin: 0 auto;
+    }
+    
+    .content-container {
+      background: white;
+      border-radius: 0.75rem;
+      box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06);
+      padding: 2rem;
+      margin-top: 1.5rem;
+    }
+    
+    @media (max-width: 768px) {
+      .page-container {
+        padding: 1rem;
+      }
+      
+      .content-container {
+        padding: 1.5rem 1rem;
+      }
+      
+      .page-header h1 {
+        font-size: 1.875rem;
+      }
+    }
+  </style>
+</Layout>

@@ -1,22 +1,245 @@
+---
+interface Props {
+  title?: string;
+}
+
+const { title = "EcoRaices - Georeferenciación de Árboles Nativos" } = Astro.props;
+---
+
 <!doctype html>
-<html lang="en">
-	<head>
-		<meta charset="UTF-8" />
-		<meta name="viewport" content="width=device-width" />
-		<link rel="icon" type="image/svg+xml" href="/favicon.svg" />
-		<meta name="generator" content={Astro.generator} />
-		<title>Astro Basics</title>
-	</head>
-	<body>
-		<slot />
-	</body>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <meta name="generator" content={Astro.generator} />
+    <title>{title}</title>
+    <link rel="stylesheet" href="/styles/header.css" />
+    <script is:inline src="/scripts/header.js" type="module"></script>
+  </head>
+  <body>
+    <header class="header">
+      <div class="container">
+        <nav class="navbar">
+          <div class="logo">
+            <a href="/">
+              <img src="/logo.svg" alt="EcoRaices" class="logo-img" />
+              <span>EcoRaices</span>
+            </a>
+          </div>
+
+          <!-- Menú de navegación principal - Escritorio -->
+          <div class="nav-menu">
+            <a href="/" class="nav-link">Inicio</a>
+            <a href="/arboles" class="nav-link">Arboles</a>
+            <a href="/categorias" class="nav-link">Categorías</a>
+            <a href="/comunidades" class="nav-link">Comunidades</a>
+            <a href="/contacto" class="nav-link">Contacto</a>
+            
+            <div class="auth-buttons">
+              <a href="/auth/login" class="btn btn-outline">Iniciar Sesión</a>
+              <a href="/auth/register" class="btn btn-primary">Registrarse</a>
+            </div>
+          </div>
+
+          <!-- Botón de menú móvil -->
+          <button class="mobile-menu-toggle" id="mobile-menu-toggle" aria-label="Menú">
+            <span class="hamburger"></span>
+          </button>
+        </nav>
+      </div>
+
+      <!-- Menú móvil -->
+      <div class="mobile-menu" id="mobile-menu">
+        <a href="/" class="mobile-link">Inicio</a>
+        <a href="/arboles" class="mobile-link">Arboles</a>
+        <a href="/categorias" class="mobile-link">Categorías</a>
+        <a href="/comunidades" class="mobile-link">Comunidades</a>
+        <a href="/contacto" class="mobile-link">Contacto</a>
+        <div class="mobile-auth">
+          <a href="/auth/login" class="btn btn-outline">Iniciar Sesión</a>
+          <a href="/auth/register" class="btn btn-primary">Registrarse</a>
+        </div>
+      </div>
+    </header>
+
+    <main>
+      <slot />
+    </main>
+
+    <footer>
+      <div class="footer-content">
+        <div class="footer-section">
+          <h3>EcoRaices</h3>
+          <p>Conectando personas con la naturaleza desde 2024.</p>
+        </div>
+        <div class="footer-section">
+          <h3>Enlaces</h3>
+          <a href="/arboles">Arboles</a>
+          <a href="/categorias">Categorías</a>
+          <a href="/comunidades">Comunidades</a>
+          <a href="/nosotros">Nosotros</a>
+          <a href="/contacto">Contacto</a>
+        </div>
+        <div class="footer-section">
+          <h3>Contacto</h3>
+          <p>Email: info@ecoraices.com</p>
+          <p>Teléfono: +123 456 7890</p>
+        </div>
+      </div>
+      <div class="footer-bottom">
+        <p>
+          &copy; {new Date().getFullYear()} EcoRaices. Todos los derechos reservados.
+        </p>
+      </div>
+    </footer>
+  </body>
 </html>
 
 <style>
-	html,
-	body {
-		margin: 0;
-		width: 100%;
-		height: 100%;
-	}
+  /* Variables globales */
+  :root {
+    --color-primary: #2e7d32;
+    --color-secondary: #81c784;
+    --color-accent: #c8e6c9;
+    --color-text: #333;
+    --color-background: #f9f9f9;
+    --color-card: #fff;
+    --font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI",
+      Roboto, "Helvetica Neue", Arial, sans-serif;
+  }
+
+  /* Estilos base */
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+  }
+
+  html,
+  body {
+    font-family: var(--font-family);
+    background-color: var(--color-background);
+    color: var(--color-text);
+    line-height: 1.6;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+  }
+
+  a {
+    color: var(--color-primary);
+    text-decoration: none;
+    transition: color 0.3s ease;
+  }
+
+  a:hover {
+    color: var(--color-secondary);
+  }
+
+  /* Header y navegación */
+  header {
+    background-color: var(--color-card);
+    box-shadow: 0 2px 10px rgba(0, 0, 0, 0.1);
+    padding: 1rem 0;
+  }
+
+  .navbar {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    max-width: 1200px;
+    margin: 0 auto;
+    padding: 0 1.5rem;
+  }
+
+  .logo a {
+    font-size: 1.5rem;
+    font-weight: bold;
+    color: var(--color-primary);
+  }
+
+  .nav-links {
+    display: flex;
+    gap: 1.5rem;
+  }
+
+  .nav-actions {
+    display: flex;
+    gap: 1rem;
+  }
+
+  /* Contenido principal */
+  main {
+    flex: 1;
+    max-width: 1200px;
+    width: 100%;
+    margin: 2rem auto;
+    padding: 0 1.5rem;
+  }
+
+  /* Footer */
+  footer {
+    background-color: var(--color-primary);
+    color: white;
+    padding: 2rem 0 1rem;
+    margin-top: auto;
+  }
+
+  .footer-content {
+    display: flex;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    max-width: 1200px;
+    margin: 0 auto;
+    padding: 0 1.5rem;
+  }
+
+  .footer-section {
+    flex: 1;
+    min-width: 250px;
+    margin-bottom: 1.5rem;
+  }
+
+  .footer-section h3 {
+    margin-bottom: 1rem;
+    font-size: 1.2rem;
+  }
+
+  .footer-section a {
+    display: block;
+    color: white;
+    margin-bottom: 0.5rem;
+  }
+
+  .footer-section a:hover {
+    text-decoration: underline;
+  }
+
+  .footer-bottom {
+    text-align: center;
+    padding-top: 1.5rem;
+    margin-top: 1rem;
+    border-top: 1px solid rgba(255, 255, 255, 0.1);
+  }
+
+  /* Responsivo */
+  @media (max-width: 768px) {
+    .navbar {
+      flex-direction: column;
+      gap: 1rem;
+    }
+
+    .nav-links,
+    .nav-actions {
+      width: 100%;
+      justify-content: center;
+    }
+
+    .footer-section {
+      flex: 100%;
+    }
+  }
 </style>
+
+    <script src="/scripts/header.js" type="module"></script>
